@@ -4,6 +4,13 @@ import argparse
 import sys
 
 from . import __version__
+from .ambang import (
+    atur_ambang,
+    cek_ambang,
+    hapus_ambang,
+    muat_ambang,
+    simpan_ambang,
+)
 from .harga import (
     banding_harga,
     daftar_harga,
@@ -45,6 +52,18 @@ def _parser():
     banding = sub.add_parser("banding",
                              help="Bandingkan harga antar pasar")
     banding.add_argument("komoditas", help="Nama komoditas, contoh: beras")
+
+    ambang = sub.add_parser("ambang",
+                            help="Pasang, hapus, atau lihat ambang harga")
+    ambang.add_argument("komoditas", nargs="?", default=None,
+                        help="Nama komoditas, contoh: beras")
+    ambang.add_argument("harga", type=int, nargs="?", default=None,
+                        help="Harga maksimum dalam rupiah, contoh: 13000")
+    ambang.add_argument("--hapus", action="store_true",
+                        help="Hapus ambang komoditas itu")
+
+    sub.add_parser("cek-ambang",
+                   help="Cek harga yang melewati ambang yang dipasang")
     return parser
 
 
@@ -113,6 +132,58 @@ def _banding(args):
     return 0
 
 
+def _ambang(args):
+    data = muat_ambang()
+    if args.hapus:
+        if not args.komoditas:
+            print("Sebutkan komoditas yang ambangnya mau dihapus, contoh:")
+            print("  python3 -m pantauharga ambang beras --hapus")
+            return 1
+        if hapus_ambang(data, args.komoditas):
+            simpan_ambang(data)
+            print(f"Ambang {args.komoditas.strip().lower()} dihapus.")
+        else:
+            print(f"Tidak ada ambang untuk "
+                  f"'{args.komoditas.strip().lower()}'.")
+        return 0
+    if args.komoditas is None:
+        if not data:
+            print("Belum ada ambang harga. Pasang dulu, contoh:")
+            print("  python3 -m pantauharga ambang beras 13000")
+            return 0
+        for nama in sorted(data):
+            print(f"{nama} | maks {format_rupiah(data[nama])}")
+        return 0
+    if args.harga is None:
+        print("Sebutkan harga maksimumnya, contoh:")
+        print(f"  python3 -m pantauharga ambang {args.komoditas} 13000")
+        return 1
+    nama = atur_ambang(data, args.komoditas, args.harga)
+    simpan_ambang(data)
+    print(f"Ambang {nama} dipasang: maks {format_rupiah(args.harga)}.")
+    return 0
+
+
+def _cek_ambang(args):
+    data = muat_ambang()
+    if not data:
+        print("Belum ada ambang harga. Pasang dulu, contoh:")
+        print("  python3 -m pantauharga ambang beras 13000")
+        return 0
+    peringatan = cek_ambang(muat_harga(), data)
+    if not peringatan:
+        print("Semua harga masih di bawah ambang yang dipasang. Aman.")
+        return 0
+    print("Harga melewati ambang:")
+    for p in peringatan:
+        print(f"{p['komoditas']} di {p['pasar']} "
+              f"({p['tanggal']}): {format_rupiah(p['harga'])} — "
+              f"melewati ambang {format_rupiah(p['ambang'])} "
+              f"sebesar {format_rupiah(p['selisih'])} "
+              f"({_format_persen(p['persen'])}).")
+    return 0
+
+
 def _catat(args):
     daftar = muat_harga()
     entri = tambah_harga(daftar, args.komoditas, args.pasar, args.harga,
@@ -167,6 +238,10 @@ def main(argv=None):
             return _tren(args)
         if args.perintah == "banding":
             return _banding(args)
+        if args.perintah == "ambang":
+            return _ambang(args)
+        if args.perintah == "cek-ambang":
+            return _cek_ambang(args)
         return _ringkasan()
     except ValueError as exc:
         print(f"Maaf: {exc}", file=sys.stderr)
