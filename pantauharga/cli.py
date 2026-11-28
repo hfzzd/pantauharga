@@ -10,6 +10,7 @@ from .harga import (
     muat_harga,
     simpan_harga,
     tambah_harga,
+    tren_harga,
 )
 
 
@@ -36,7 +37,47 @@ def _parser():
                         help="Tampilkan hanya komoditas ini")
     daftar.add_argument("--pasar", default=None,
                         help="Tampilkan hanya pasar ini")
+
+    tren = sub.add_parser("tren", help="Lihat tren harga satu komoditas")
+    tren.add_argument("komoditas", help="Nama komoditas, contoh: beras")
     return parser
+
+
+def _format_persen(persen):
+    """4.0 -> '+4,0%'; -2.5 -> '-2,5%' (koma desimal Indonesia)."""
+    return f"{persen:+.1f}%".replace(".", ",")
+
+
+def _format_perubahan(selisih, persen):
+    """'naik Rp500 (+4,0%)' / 'turun Rp300 (-2,3%)' / 'tetap'."""
+    if selisih is None:
+        return "-"
+    if selisih == 0:
+        return "tetap"
+    arah = "naik" if selisih > 0 else "turun"
+    return (f"{arah} {format_rupiah(abs(selisih))} "
+            f"({_format_persen(persen)})")
+
+
+def _tren(args):
+    baris, ringkasan = tren_harga(muat_harga(), args.komoditas)
+    nama = args.komoditas.strip().lower()
+    if not baris:
+        print(f"Belum ada harga tercatat untuk '{nama}'. Catat dulu, contoh:")
+        print(f"  python3 -m pantauharga catat {nama} \"Pasar Minggu\" 12500")
+        return 0
+    print(f"Tren harga {nama}:")
+    lebar_pasar = max(len(b["pasar"]) for b in baris)
+    for b in baris:
+        print(f"{b['tanggal']} | {b['pasar']:<{lebar_pasar}} | "
+              f"{format_rupiah(b['harga'])}/{b['satuan']} | "
+              f"{_format_perubahan(b['selisih'], b['persen'])}")
+    print(f"Harga pertama {format_rupiah(ringkasan['harga_pertama'])} "
+          f"({ringkasan['tanggal_pertama']}), harga terakhir "
+          f"{format_rupiah(ringkasan['harga_terakhir'])} "
+          f"({ringkasan['tanggal_terakhir']}): "
+          f"{_format_perubahan(ringkasan['selisih'], ringkasan['persen'])}.")
+    return 0
 
 
 def _catat(args):
@@ -89,6 +130,8 @@ def main(argv=None):
             return _catat(args)
         if args.perintah == "daftar":
             return _daftar(args)
+        if args.perintah == "tren":
+            return _tren(args)
         return _ringkasan()
     except ValueError as exc:
         print(f"Maaf: {exc}", file=sys.stderr)

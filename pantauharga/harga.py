@@ -102,3 +102,47 @@ def daftar_harga(daftar, komoditas=None, pasar=None):
 def format_rupiah(nilai):
     """12500 -> 'Rp12.500'."""
     return "Rp" + f"{nilai:,}".replace(",", ".")
+
+
+def tren_harga(daftar, komoditas):
+    """Riwayat harga satu komoditas terurut tanggal.
+
+    Mengembalikan (baris, ringkasan). Setiap baris berisi tanggal, pasar,
+    harga, satuan, serta selisih (Rp) dan persen vs pencatatan
+    sebelumnya — keduanya None pada pencatatan pertama. Ringkasan berisi
+    harga pertama, harga terakhir, selisih dan persennya; keduanya None
+    bila komoditas tidak ditemukan.
+    """
+    nama = komoditas.strip().lower()
+    entri = [e for e in daftar if e["komoditas"] == nama]
+    entri.sort(key=lambda e: (e["tanggal"], e["pasar"]))
+    baris = []
+    sebelumnya = None
+    for e in entri:
+        selisih = persen = None
+        if sebelumnya is not None:
+            selisih = e["harga"] - sebelumnya
+            persen = selisih / sebelumnya * 100 if sebelumnya else 0.0
+        baris.append({
+            "tanggal": e["tanggal"],
+            "pasar": e["pasar"],
+            "harga": e["harga"],
+            "satuan": e["satuan"],
+            "selisih": selisih,
+            "persen": persen,
+        })
+        sebelumnya = e["harga"]
+    ringkasan = None
+    if baris:
+        pertama, terakhir = baris[0], baris[-1]
+        selisih = terakhir["harga"] - pertama["harga"]
+        persen = selisih / pertama["harga"] * 100 if pertama["harga"] else 0.0
+        ringkasan = {
+            "harga_pertama": pertama["harga"],
+            "tanggal_pertama": pertama["tanggal"],
+            "harga_terakhir": terakhir["harga"],
+            "tanggal_terakhir": terakhir["tanggal"],
+            "selisih": selisih,
+            "persen": persen,
+        }
+    return baris, ringkasan
