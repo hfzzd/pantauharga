@@ -5,6 +5,7 @@ import sys
 
 from . import __version__
 from .harga import (
+    banding_harga,
     daftar_harga,
     format_rupiah,
     muat_harga,
@@ -40,6 +41,10 @@ def _parser():
 
     tren = sub.add_parser("tren", help="Lihat tren harga satu komoditas")
     tren.add_argument("komoditas", help="Nama komoditas, contoh: beras")
+
+    banding = sub.add_parser("banding",
+                             help="Bandingkan harga antar pasar")
+    banding.add_argument("komoditas", help="Nama komoditas, contoh: beras")
     return parser
 
 
@@ -77,6 +82,34 @@ def _tren(args):
           f"{format_rupiah(ringkasan['harga_terakhir'])} "
           f"({ringkasan['tanggal_terakhir']}): "
           f"{_format_perubahan(ringkasan['selisih'], ringkasan['persen'])}.")
+    return 0
+
+
+def _banding(args):
+    baris, ringkasan = banding_harga(muat_harga(), args.komoditas)
+    nama = args.komoditas.strip().lower()
+    if not baris:
+        print(f"Belum ada harga tercatat untuk '{nama}'. Catat dulu, contoh:")
+        print(f"  python3 -m pantauharga catat {nama} \"Pasar Minggu\" 12500")
+        return 0
+    print(f"Banding harga {nama} (harga terakhir tiap pasar):")
+    lebar_pasar = max(len(b["pasar"]) for b in baris)
+    for b in baris:
+        tanda = []
+        if b is ringkasan["termurah"]:
+            tanda.append("termurah")
+        if b is ringkasan["termahal"]:
+            tanda.append("termahal")
+        label = f" — {' & '.join(tanda)}" if tanda else ""
+        print(f"{b['pasar']:<{lebar_pasar}} | "
+              f"{format_rupiah(b['harga'])}/{b['satuan']} "
+              f"({b['tanggal']}){label}")
+    if len(baris) > 1:
+        print(f"Selisih termurah vs termahal: "
+              f"{format_rupiah(ringkasan['selisih'])} "
+              f"({_format_persen(ringkasan['persen'])}).")
+    else:
+        print("Hanya tercatat di satu pasar.")
     return 0
 
 
@@ -132,6 +165,8 @@ def main(argv=None):
             return _daftar(args)
         if args.perintah == "tren":
             return _tren(args)
+        if args.perintah == "banding":
+            return _banding(args)
         return _ringkasan()
     except ValueError as exc:
         print(f"Maaf: {exc}", file=sys.stderr)

@@ -146,3 +146,31 @@ def tren_harga(daftar, komoditas):
             "persen": persen,
         }
     return baris, ringkasan
+
+
+def banding_harga(daftar, komoditas):
+    """Harga terakhir tiap pasar untuk satu komoditas.
+
+    Mengembalikan (baris, ringkasan). Baris berisi harga terakhir tiap
+    pasar, terurut dari termurah. Ringkasan berisi entri termurah dan
+    termahal beserta selisih (Rp) dan persennya (terhadap harga
+    termurah); keduanya None bila komoditas tidak ditemukan.
+    """
+    nama = komoditas.strip().lower()
+    entri = [e for e in daftar if e["komoditas"] == nama]
+    terakhir = {}
+    for e in sorted(entri, key=lambda e: e["tanggal"]):
+        terakhir[e["pasar"]] = e
+    baris = sorted(terakhir.values(), key=lambda e: e["harga"])
+    ringkasan = None
+    if baris:
+        termurah, termahal = baris[0], baris[-1]
+        selisih = termahal["harga"] - termurah["harga"]
+        persen = selisih / termurah["harga"] * 100 if termurah["harga"] else 0.0
+        ringkasan = {
+            "termurah": termurah,
+            "termahal": termahal,
+            "selisih": selisih,
+            "persen": persen,
+        }
+    return baris, ringkasan
