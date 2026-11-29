@@ -2,6 +2,7 @@
 
 import argparse
 import sys
+from datetime import date
 
 from . import __version__
 from .ambang import (
@@ -11,6 +12,7 @@ from .ambang import (
     muat_ambang,
     simpan_ambang,
 )
+from .ekspor import ekspor_csv
 from .harga import (
     banding_harga,
     daftar_harga,
@@ -20,6 +22,7 @@ from .harga import (
     tambah_harga,
     tren_harga,
 )
+from .mingguan import ringkasan_mingguan
 
 
 def _parser():
@@ -64,6 +67,15 @@ def _parser():
 
     sub.add_parser("cek-ambang",
                    help="Cek harga yang melewati ambang yang dipasang")
+
+    ekspor = sub.add_parser("ekspor", help="Ekspor harga ke berkas CSV")
+    ekspor.add_argument("berkas", nargs="?", default="harga-sembako.csv",
+                        help="Nama berkas CSV, bawaan: harga-sembako.csv")
+
+    mingguan = sub.add_parser("mingguan",
+                              help="Ringkasan harga 7 hari terakhir")
+    mingguan.add_argument("--tanggal", default=None,
+                          help="Tanggal akhir YYYY-MM-DD, bawaan: hari ini")
     return parser
 
 
@@ -184,6 +196,44 @@ def _cek_ambang(args):
     return 0
 
 
+def _ekspor(args):
+    daftar = muat_harga()
+    if not daftar:
+        print("Belum ada harga tercatat. Catat dulu, contoh:")
+        print("  python3 -m pantauharga catat beras \"Pasar Minggu\" 12500")
+        return 0
+    jumlah = ekspor_csv(daftar, args.berkas)
+    print(f"Terekspor {jumlah} harga ke {args.berkas}.")
+    return 0
+
+
+def _mingguan(args):
+    akhir = None
+    if args.tanggal is not None:
+        try:
+            tahun, bulan, hari = (int(b) for b in args.tanggal.split("-"))
+            akhir = date(tahun, bulan, hari)
+        except (ValueError, TypeError):
+            print("Maaf: Tanggal tidak valid, pakai format YYYY-MM-DD, "
+                  "contoh 2026-11-29.", file=sys.stderr)
+            return 1
+    baris, periode = ringkasan_mingguan(muat_harga(), akhir=akhir)
+    if not baris:
+        print(f"Belum ada harga tercatat pada "
+              f"{periode['awal']} sampai {periode['akhir']}.")
+        return 0
+    print(f"Ringkasan mingguan {periode['awal']} sampai {periode['akhir']}:")
+    for b in baris:
+        print(f"{b['komoditas']} ({b['jumlah']} catatan): "
+              f"{format_rupiah(b['harga_pertama'])} → "
+              f"{format_rupiah(b['harga_terakhir'])} "
+              f"({_format_perubahan(b['selisih'], b['persen'])}), "
+              f"termurah {format_rupiah(b['termurah'])}, "
+              f"termahal {format_rupiah(b['termahal'])}, "
+              f"rata-rata {format_rupiah(b['rata_rata'])}.")
+    return 0
+
+
 def _catat(args):
     daftar = muat_harga()
     entri = tambah_harga(daftar, args.komoditas, args.pasar, args.harga,
@@ -242,6 +292,10 @@ def main(argv=None):
             return _ambang(args)
         if args.perintah == "cek-ambang":
             return _cek_ambang(args)
+        if args.perintah == "ekspor":
+            return _ekspor(args)
+        if args.perintah == "mingguan":
+            return _mingguan(args)
         return _ringkasan()
     except ValueError as exc:
         print(f"Maaf: {exc}", file=sys.stderr)
