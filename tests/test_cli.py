@@ -42,7 +42,7 @@ class CliTestCase(unittest.TestCase):
     def test_version(self):
         hasil = self.jalankan("--version")
         self.assertEqual(hasil.returncode, 0)
-        self.assertIn("0.1.0", hasil.stdout)
+        self.assertIn("0.2.0", hasil.stdout)
 
     def test_ringkasan_kosong(self):
         hasil = self.jalankan()

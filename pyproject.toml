@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pantauharga"
-version = "0.1.0"
+version = "0.2.0"
 description = "Pencatat dan pemantau harga sembako Indonesia"
 readme = "README.md"
 license = {text = "MIT"}

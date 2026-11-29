@@ -78,6 +78,77 @@ Selisih termurah vs termahal: Rp500 (+3,8%).
 Jalankan tanpa perintah untuk ringkasan singkat — berapa harga, komoditas,
 dan pasar yang sudah tercatat.
 
+## Ambang harga
+
+Pasang pengingat harga maksimum per komoditas, lalu cek mana saja yang
+sudah melewatinya. Contoh di bawah memakai catatan baru: beras
+Rp12.000 (26 Nov) lalu Rp13.500 (28 Nov), telur Rp27.000 (28 Nov).
+
+```bash
+$ python3 -m pantauharga ambang beras 13000
+Ambang beras dipasang: maks Rp13.000.
+$ python3 -m pantauharga ambang telur 28000
+Ambang telur dipasang: maks Rp28.000.
+$ python3 -m pantauharga ambang
+beras | maks Rp13.000
+telur | maks Rp28.000
+$ python3 -m pantauharga cek-ambang
+Harga melewati ambang:
+beras di pasar minggu (2026-11-28): Rp13.500 — melewati ambang Rp13.000 sebesar Rp500 (+3,8%).
+```
+
+Telur tidak muncul karena harga terakhirnya (Rp27.000) masih di bawah
+ambangnya (Rp28.000). Ambang dicek terhadap harga terakhir yang
+tercatat untuk komoditas itu.
+
+Hapus ambang yang sudah tidak perlu:
+
+```bash
+$ python3 -m pantauharga ambang beras --hapus
+Ambang beras dihapus.
+$ python3 -m pantauharga cek-ambang
+Semua harga masih di bawah ambang yang dipasang. Aman.
+```
+
+## Ekspor CSV
+
+Ekspor semua harga yang tercatat ke berkas CSV (kolom
+`tanggal,komoditas,pasar,harga,satuan`, terurut tanggal):
+
+```bash
+$ python3 -m pantauharga ekspor harga-sembako.csv
+Terekspor 3 harga ke harga-sembako.csv.
+```
+
+Isi berkasnya:
+
+```csv
+tanggal,komoditas,pasar,harga,satuan
+2026-11-26,beras,pasar minggu,12000,kg
+2026-11-28,beras,pasar minggu,13500,kg
+2026-11-28,telur,pasar minggu,27000,kg
+```
+
+Tanpa nama berkas, hasilnya disimpan sebagai `harga-sembako.csv` di
+folder saat ini. Nama pasar yang mengandung koma dikutip otomatis
+supaya CSV tetap valid.
+
+## Ringkasan mingguan
+
+Lihat ringkasan 7 hari terakhir per komoditas — jumlah catatan, harga
+pertama vs terakhir beserta selisih dan persennya, plus termurah,
+termahal, dan rata-rata:
+
+```bash
+$ python3 -m pantauharga mingguan --tanggal 2026-11-29
+Ringkasan mingguan 2026-11-23 sampai 2026-11-29:
+beras (2 catatan): Rp12.000 → Rp13.500 (naik Rp1.500 (+12,5%)), termurah Rp12.000, termahal Rp13.500, rata-rata Rp12.750.
+telur (1 catatan): Rp27.000 → Rp27.000 (tetap), termurah Rp27.000, termahal Rp27.000, rata-rata Rp27.000.
+```
+
+Tanpa `--tanggal`, jendela 7 hari berakhir hari ini. Catatan di luar
+jendela tidak ikut dihitung.
+
 ## Perintah
 
 | Perintah | Kegunaan |
@@ -86,12 +157,20 @@ dan pasar yang sudah tercatat.
 | `daftar [--komoditas NAMA] [--pasar NAMA]` | Lihat harga yang tercatat |
 | `tren KOMODITAS` | Tren harga satu komoditas |
 | `banding KOMODITAS` | Bandingkan harga antar pasar |
+| `ambang` | Lihat semua ambang yang dipasang |
+| `ambang KOMODITAS HARGA` | Pasang ambang harga maksimum |
+| `ambang KOMODITAS --hapus` | Hapus ambang satu komoditas |
+| `cek-ambang` | Cek harga yang melewati ambang |
+| `ekspor [BERKAS]` | Ekspor harga ke CSV (bawaan `harga-sembako.csv`) |
+| `mingguan [--tanggal YYYY-MM-DD]` | Ringkasan 7 hari terakhir |
 | `--version` | Tampilkan versi |
 
 ## Data
 
 Data tersimpan lokal sebagai JSON di `~/.config/pantauharga/harga-sembako.json`
-(atau di jalur pada variabel lingkungan `PANTAUHARGA_DATA`). Tidak ada data
+(atau di jalur pada variabel lingkungan `PANTAUHARGA_DATA`). Ambang
+tersimpan di `ambang.json` di folder yang sama (atau di jalur pada
+variabel lingkungan `PANTAUHARGA_AMBANG`). Tidak ada data
 yang dikirim ke mana pun.
 
 Satu entri data terlihat seperti ini:
@@ -128,19 +207,23 @@ Jalankan unit test:
 
 ```bash
 $ python3 -m unittest discover -s tests
-Ran 47 tests in 1.334s
+Ran 90 tests in 3.207s
 
 OK
 ```
 
-47 test mencakup: tambah/validasi harga & tanggal, normalisasi huruf
+90 test mencakup: tambah/validasi harga & tanggal, normalisasi huruf
 kecil, filter daftar, tren (naik, turun, satu entri, tak dikenal),
 banding (termurah/termahal, harga terakhir tiap pasar, satu pasar),
-format rupiah, simpan-muat round trip + berkas rusak, serta CLI
-end-to-end lewat subprocess (catat/daftar/tren/banding, error ramah
-exit 1, `--version`).
+format rupiah, simpan-muat round trip + berkas rusak, ambang
+(atur/hapus/validasi, cek melewati/di bawah/pas ambang, tanpa data),
+ekspor CSV (header, isi terurut, pasar berkoma dikutip), ringkasan
+mingguan (jendela 7 hari, selisih + persen, termurah/termahal/rata-rata,
+di luar jendela tidak ikut), serta CLI end-to-end lewat subprocess
+(catat/daftar/tren/banding, ambang/cek-ambang/ekspor/mingguan, error
+ramah exit 1, `--version`).
 
-Versi saat ini: 0.1.0.
+Versi saat ini: 0.2.0.
 
 ## Rencana
 
@@ -148,4 +231,5 @@ Versi saat ini: 0.1.0.
 - [x] Day-1: tren harga per komoditas
 - [x] Day-1: banding harga antar pasar
 - [x] Day-1: unit test + README lengkap
-- [ ] Day-2: pengingat ambang harga + ekspor CSV + ringkasan mingguan
+- [x] Day-2: pengingat ambang harga + ekspor CSV + ringkasan mingguan
+- [x] Day-2: unit test + README lengkap
